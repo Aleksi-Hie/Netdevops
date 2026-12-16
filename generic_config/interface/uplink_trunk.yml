@@ -1,0 +1,15 @@
+layer: interface
+type: interface_profile
+name: uplink_trunk
+config:
+  enabled: true
+  mode: trunk
+  native_vlan: mgmt
+  allowed_vlans:
+    - mgmt
+    - users
+    - voice
+    - wifi_ap
+  stp: uplink_standard
+  poe: poe_disabled
+  dot1x: dot1x_disabled

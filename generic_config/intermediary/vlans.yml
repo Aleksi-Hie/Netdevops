@@ -1,0 +1,18 @@
+layer: intermediary
+type: vlans
+items:
+  mgmt:
+    id: 10
+    name: MANAGEMENT
+  users:
+    id: 20
+    name: CORP_USERS
+  voice:
+    id: 30
+    name: VOICE
+  wifi_ap:
+    id: 40
+    name: WIFI_AP_MGMT
+  blackhole:
+    id: 999
+    name: UNUSED_PORTS

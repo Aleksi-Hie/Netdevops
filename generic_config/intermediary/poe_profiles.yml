@@ -1,0 +1,7 @@
+layer: intermediary
+type: poe_profiles
+items:
+  poe_standard:
+    enabled: true
+  poe_disabled:
+    enabled: false

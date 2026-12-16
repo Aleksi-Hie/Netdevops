@@ -1,0 +1,11 @@
+layer: interface
+type: interface_profile
+name: workstation
+config:
+  enabled: true
+  mode: access
+  access_vlan: users
+  voice_vlan: voice
+  stp: edge_guarded
+  poe: poe_standard
+  dot1x: dot1x_workstation_voice

@@ -1,0 +1,46 @@
+layer: intermediary
+type: dot1x_profiles
+items:
+  dot1x_strict:
+    enabled: true
+    mode: closed                  # closed | open
+    host_mode: single_host        # single_host | multi_domain | multi_auth | multi_host
+    auth_order:
+      - dot1x
+    mab: false
+    reauth: true
+    reauth_period_sec: 3600
+
+  dot1x_workstation_voice:
+    enabled: true
+    mode: closed
+    host_mode: multi_domain
+    auth_order:
+      - dot1x
+      - mab
+    mab: true
+    reauth: true
+    reauth_period_sec: 3600
+
+  dot1x_mab_only:
+    enabled: true
+    mode: closed
+    host_mode: single_host
+    auth_order:
+      - mab
+    mab: true
+    reauth: true
+    reauth_period_sec: 3600
+
+  dot1x_monitor:
+    enabled: true
+    mode: open
+    host_mode: multi_domain
+    auth_order:
+      - dot1x
+      - mab
+    mab: true
+    reauth: false
+
+  dot1x_disabled:
+    enabled: false

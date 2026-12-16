@@ -1,0 +1,13 @@
+layer: interface
+type: interface_profile
+name: ap_trunk
+config:
+  enabled: true
+  mode: trunk
+  native_vlan: wifi_ap
+  allowed_vlans:
+    - wifi_ap
+    - users
+  stp: edge_guarded
+  poe: poe_standard
+  dot1x: dot1x_disabled

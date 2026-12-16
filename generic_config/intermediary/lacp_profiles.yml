@@ -1,0 +1,9 @@
+layer: intermediary
+type: lacp_profiles
+items:
+  lacp_active:
+    mode: active
+  lacp_passive:
+    mode: passive
+  lacp_static:
+    mode: static

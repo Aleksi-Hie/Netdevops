@@ -1,0 +1,61 @@
+vendor: aruba_cx
+
+default_global_profile: access_switch
+
+vlan_mappings:
+  10: mgmt
+  20: users
+  30: voice
+  40: wifi_ap
+  999: blackhole
+
+lacp_mappings:
+  active: lacp_active
+  passive: lacp_passive
+  static: lacp_static
+
+ignore_lines:
+  - "^!$"
+  - "^exit$"
+  - "^no routing$"
+  - "^no shutdown$"
+
+interface_profile_rules:
+  - profile: unused
+    match_all:
+      - "^shutdown$"
+    consume:
+      - "^shutdown$"
+      - "^vlan access \\d+$"
+      - "^no power-over-ethernet$"
+      - "^spanning-tree admin-edge$"
+      - "^spanning-tree bpdu-guard$"
+
+  - profile: workstation
+    match_all:
+      - "^vlan access 20$"
+    consume:
+      - "^vlan access 20$"
+      - "^vlan trunk allowed 30$"
+      - "^spanning-tree admin-edge$"
+      - "^spanning-tree bpdu-guard$"
+      - "^aaa authentication port-access dot1x authenticator$"
+      - "^aaa authentication port-access mac-auth$"
+      - "^power-over-ethernet$"
+
+  - profile: ap_trunk
+    match_all:
+      - "^vlan trunk native 40$"
+    consume:
+      - "^vlan trunk native 40$"
+      - "^vlan trunk allowed [0-9,]+$"
+      - "^spanning-tree admin-edge$"
+      - "^spanning-tree bpdu-guard$"
+      - "^power-over-ethernet$"
+
+  - profile: uplink_trunk
+    match_all:
+      - "^vlan trunk native 10$"
+    consume:
+      - "^vlan trunk native 10$"
+      - "^vlan trunk allowed [0-9,]+$"

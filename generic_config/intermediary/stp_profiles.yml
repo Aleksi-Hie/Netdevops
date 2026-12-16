@@ -1,0 +1,9 @@
+layer: intermediary
+type: stp_profiles
+items:
+  edge_guarded:
+    edge: true
+    bpdu_guard: true
+  uplink_standard:
+    edge: false
+    bpdu_guard: false

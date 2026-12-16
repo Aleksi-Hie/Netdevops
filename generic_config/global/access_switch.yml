@@ -1,0 +1,5 @@
+layer: global
+type: device_profile
+name: access_switch
+config:
+  role: access

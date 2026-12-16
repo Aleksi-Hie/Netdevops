@@ -1,0 +1,48 @@
+schema_version: "1.0"
+
+global:
+  hostname: sw-access-floor2
+  profile: access_switch
+
+intermediary:
+  vlans:
+    - mgmt
+    - users
+    - voice
+    - wifi_ap
+    - blackhole
+
+  svis:
+    mgmt:
+      vlan: mgmt
+      description: "Switch Management"
+      enabled: true
+      ipv4: 10.10.10.2/24
+      gateway: 10.10.10.1
+
+  lags:
+    core_uplink:
+      id: 1
+      description: "Uplink to Core"
+      lacp: lacp_active
+      profile: uplink_trunk
+
+interface:
+  "1/1/1":
+    profile: workstation
+    description: "Desk 201"
+  "1/1/2":
+    profile: workstation
+    description: "Desk 202"
+  "1/1/24":
+    profile: ap_trunk
+    description: "Lobby AP-01"
+  "1/1/48":
+    profile: unused
+    description: ""
+  "1/2/1":
+    lag: core_uplink
+    description: "Core-SW1 link A"
+  "1/2/2":
+    lag: core_uplink
+    description: "Core-SW2 link B"
