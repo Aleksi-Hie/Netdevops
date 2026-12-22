@@ -1,30 +1,22 @@
 vendor: cisco_ios
 
-# Default global profile assigned when importing a switch
 default_global_profile: access_switch
 
-# Map vendor VLAN IDs to generic_config/intermediary/vlans.yml labels
+# Optional: override auto-generated labels for well-known VLAN IDs.
+# Any other VLANs are auto-discovered from the config using their VLAN name.
 vlan_mappings:
   10: mgmt
-  20: users
-  30: voice
-  40: wifi_ap
-  999: blackhole
 
-# Map vendor LACP keywords to generic_config/intermediary/lacp_profiles.yml labels
 lacp_mappings:
   active: lacp_active
   passive: lacp_passive
   "on": lacp_static
 
-# Lines that are structural noise and never reported as unmatched
 ignore_lines:
   - "^!$"
   - "^exit$"
   - "^end$"
 
-# User-defined rules matching raw interface lines -> generic_config/interface/<profile>.yml
-# Evaluated top-to-bottom; first rule where all match_all patterns match wins.
 interface_profile_rules:
   - profile: unused
     match_all:
@@ -37,14 +29,14 @@ interface_profile_rules:
       - "^spanning-tree portfast$"
       - "^spanning-tree bpduguard enable$"
 
-  - profile: workstation
+  - profile: access_dot1x
     match_all:
       - "^switchport mode access$"
-      - "^switchport access vlan 20$"
+      - "^dot1x pae authenticator$"
     consume:
       - "^switchport mode access$"
-      - "^switchport access vlan 20$"
-      - "^switchport voice vlan 30$"
+      - "^switchport access vlan \\d+$"
+      - "^switchport voice vlan \\d+$"
       - "^spanning-tree portfast$"
       - "^spanning-tree bpduguard enable$"
       - "^authentication port-control auto$"
@@ -53,25 +45,28 @@ interface_profile_rules:
       - "^mab$"
       - "^power inline auto$"
 
-  - profile: ap_trunk
+  - profile: access_static
     match_all:
-      - "^switchport mode trunk$"
-      - "^switchport trunk native vlan 40$"
+      - "^switchport mode access$"
+      - "^switchport access vlan (?P<vlan>\\d+)$"
+    match_none:
+      - "^dot1x pae authenticator$"
     consume:
-      - "^switchport trunk encapsulation dot1q$"
-      - "^switchport mode trunk$"
-      - "^switchport trunk native vlan 40$"
-      - "^switchport trunk allowed vlan [0-9,]+$"
-      - "^spanning-tree portfast trunk$"
+      - "^switchport mode access$"
+      - "^switchport access vlan (?P<vlan>\\d+)$"
+      - "^switchport voice vlan \\d+$"
+      - "^spanning-tree portfast$"
       - "^spanning-tree bpduguard enable$"
       - "^power inline auto$"
 
-  - profile: uplink_trunk
+  - profile: trunk
     match_all:
       - "^switchport mode trunk$"
-      - "^switchport trunk native vlan 10$"
     consume:
       - "^switchport trunk encapsulation dot1q$"
       - "^switchport mode trunk$"
-      - "^switchport trunk native vlan 10$"
-      - "^switchport trunk allowed vlan [0-9,]+$"
+      - "^switchport trunk native vlan (?P<native_vlan>\\d+)$"
+      - "^switchport trunk allowed vlan (?P<allowed_vlans>[0-9,-]+|all)$"
+      - "^spanning-tree portfast trunk$"
+      - "^spanning-tree bpduguard enable$"
+      - "^power inline auto$"

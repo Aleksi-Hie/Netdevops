@@ -49,10 +49,15 @@ class ArubaCxParser(BaseVendorParser):
 
             m_vlan = re.match(r"^vlan\s+(\d+)$", stripped, re.IGNORECASE)
             if m_vlan:
-                device.vlans.append(int(m_vlan.group(1)))
+                vid = int(m_vlan.group(1))
+                vlan_name = ""
                 i += 1
                 while i < len(lines) and (lines[i].startswith(" ") or lines[i].startswith("\t")):
+                    v_line = lines[i].strip()
+                    if v_line.lower().startswith("name "):
+                        vlan_name = v_line.split(None, 1)[1].strip()
                     i += 1
+                device.vlans[vid] = vlan_name
                 continue
 
             if stripped.lower().startswith("interface "):

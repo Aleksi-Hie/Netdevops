@@ -17,6 +17,7 @@ class ProfileMatchRule:
     profile: str
     match_all: list[re.Pattern[str]]
     match_any: list[re.Pattern[str]]
+    match_none: list[re.Pattern[str]]
     consume: list[re.Pattern[str]]
 
 
@@ -24,6 +25,7 @@ class ProfileMatchRule:
 class MatchOutcome:
     profile: str | None
     unmatched_lines: list[str] = field(default_factory=list)
+    captures: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -38,8 +40,8 @@ class VendorRuleSet:
     def match_lines(self, raw_lines: list[str]) -> MatchOutcome:
         """Match raw vendor interface lines against user-defined profile rules.
 
-        Returns the matched profile label (or None) and any lines that were not
-        consumed by the matched rule or vendor ignore_lines.
+        Returns the matched profile label (or None), any named regex captures
+        (e.g. vlan, native_vlan, allowed_vlans), and any leftover unmatched lines.
         """
         cleaned = [
             line.strip()
@@ -59,14 +61,29 @@ class VendorRuleSet:
                     for pat in rule.match_any
                 )
             )
-            if all_ok and any_ok:
+            none_ok = not any(
+                any(pat.search(line) for line in cleaned) for pat in rule.match_none
+            )
+            if all_ok and any_ok and none_ok:
                 consumable = rule.match_all + rule.match_any + rule.consume
-                unmatched = [
-                    line
-                    for line in cleaned
-                    if not any(pat.search(line) for pat in consumable)
-                ]
-                return MatchOutcome(profile=rule.profile, unmatched_lines=unmatched)
+                unmatched: list[str] = []
+                captures: dict[str, str] = {}
+                for line in cleaned:
+                    matched_line = False
+                    for pat in consumable:
+                        m = pat.search(line)
+                        if m:
+                            matched_line = True
+                            for k, v in m.groupdict().items():
+                                if v is not None:
+                                    captures[k] = v
+                    if not matched_line:
+                        unmatched.append(line)
+                return MatchOutcome(
+                    profile=rule.profile,
+                    unmatched_lines=unmatched,
+                    captures=captures,
+                )
 
         return MatchOutcome(profile=None, unmatched_lines=cleaned)
 
@@ -99,6 +116,9 @@ def load_vendor_rules(
                 match_any=[
                     re.compile(p, re.IGNORECASE) for p in entry.get("match_any", [])
                 ],
+                match_none=[
+                    re.compile(p, re.IGNORECASE) for p in entry.get("match_none", [])
+                ],
                 consume=[
                     re.compile(p, re.IGNORECASE) for p in entry.get("consume", [])
                 ],
@@ -106,8 +126,6 @@ def load_vendor_rules(
         )
 
     if catalog is not None:
-        for vlan_label in vlan_mappings.values():
-            catalog.get_intermediary("vlans", vlan_label)
         for lacp_label in lacp_mappings.values():
             catalog.get_intermediary("lacp_profiles", lacp_label)
 

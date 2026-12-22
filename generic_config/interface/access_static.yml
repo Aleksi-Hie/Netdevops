@@ -1,0 +1,10 @@
+layer: interface
+type: interface_profile
+name: access_static
+config:
+  enabled: true
+  mode: access
+  access_vlan: $vlan
+  stp: edge_guarded
+  poe: poe_standard
+  dot1x: dot1x_disabled

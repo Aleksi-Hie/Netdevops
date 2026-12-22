@@ -11,14 +11,51 @@ class ResolutionError(ValueError):
     """Raised when a device model references unknown labels or violates schema rules."""
 
 
-def _resolve_interface_profile(
-    profile_name: str, catalog: ProfileCatalog
+def _lookup_vlan(
+    vlan_label: str, vlan_lookup: dict[str, dict[str, Any]], context: str
 ) -> dict[str, Any]:
-    """Expand an interface_profile by resolving all referenced intermediary labels."""
+    if vlan_label not in vlan_lookup:
+        raise ResolutionError(
+            f"{context}: unknown VLAN label '{vlan_label}'. "
+            f"Available: {sorted(vlan_lookup.keys())}"
+        )
+    return {"label": vlan_label, **vlan_lookup[vlan_label]}
+
+
+def _substitute_wildcard(
+    value: Any,
+    params: dict[str, Any],
+    context: str,
+    required: bool = True,
+) -> Any:
+    """If value is a '$param' wildcard, substitute it from params."""
+    if isinstance(value, str) and value.startswith("$"):
+        param_name = value[1:]
+        if param_name not in params or params[param_name] is None:
+            if required:
+                raise ResolutionError(
+                    f"{context}: profile requires wildcard parameter '{param_name}'"
+                )
+            return None
+        return params[param_name]
+    return value
+
+
+def _resolve_interface_profile(
+    profile_name: str,
+    catalog: ProfileCatalog,
+    vlan_lookup: dict[str, dict[str, Any]],
+    params: dict[str, Any] | None = None,
+    context: str = "",
+) -> dict[str, Any]:
+    """Expand an interface_profile by resolving intermediary labels and $wildcards."""
+    params = params or {}
+    ctx = context or f"profile '{profile_name}'"
+
     try:
         raw = catalog.get_interface_profile(profile_name)
     except KeyError as exc:
-        raise ResolutionError(str(exc)) from exc
+        raise ResolutionError(f"{ctx}: {exc}") from exc
 
     resolved: dict[str, Any] = {
         "profile_name": profile_name,
@@ -27,25 +64,35 @@ def _resolve_interface_profile(
     }
 
     if "access_vlan" in raw and raw["access_vlan"] is not None:
-        vlan_label = raw["access_vlan"]
-        vlan = catalog.get_intermediary("vlans", vlan_label)
-        resolved["access_vlan"] = {"label": vlan_label, **vlan}
+        vlan_label = _substitute_wildcard(
+            raw["access_vlan"], params, ctx, required=True
+        )
+        resolved["access_vlan"] = _lookup_vlan(vlan_label, vlan_lookup, ctx)
 
     if "voice_vlan" in raw and raw["voice_vlan"] is not None:
-        vlan_label = raw["voice_vlan"]
-        vlan = catalog.get_intermediary("vlans", vlan_label)
-        resolved["voice_vlan"] = {"label": vlan_label, **vlan}
+        vlan_label = _substitute_wildcard(
+            raw["voice_vlan"], params, ctx, required=False
+        )
+        if vlan_label is not None:
+            resolved["voice_vlan"] = _lookup_vlan(vlan_label, vlan_lookup, ctx)
 
     if "native_vlan" in raw and raw["native_vlan"] is not None:
-        vlan_label = raw["native_vlan"]
-        vlan = catalog.get_intermediary("vlans", vlan_label)
-        resolved["native_vlan"] = {"label": vlan_label, **vlan}
+        vlan_label = _substitute_wildcard(
+            raw["native_vlan"], params, ctx, required=False
+        )
+        if vlan_label is not None:
+            resolved["native_vlan"] = _lookup_vlan(vlan_label, vlan_lookup, ctx)
 
     if "allowed_vlans" in raw and raw["allowed_vlans"] is not None:
-        resolved["allowed_vlans"] = [
-            {"label": lbl, **catalog.get_intermediary("vlans", lbl)}
-            for lbl in raw["allowed_vlans"]
-        ]
+        allowed = _substitute_wildcard(
+            raw["allowed_vlans"], params, ctx, required=False
+        )
+        if allowed == "all":
+            resolved["allowed_vlans"] = "all"
+        elif isinstance(allowed, list):
+            resolved["allowed_vlans"] = [
+                _lookup_vlan(lbl, vlan_lookup, ctx) for lbl in allowed
+            ]
 
     if "stp" in raw and raw["stp"] is not None:
         stp_label = raw["stp"]
@@ -77,6 +124,8 @@ def resolve_device_config(
     """Convert a label-based device state YAML into a fully expanded generic config.
 
     Preserves the 3-layer build order: global -> intermediary -> interface.
+    Supports both catalog-defined VLAN lists and config-discovered VLAN dicts,
+    as well as wildcard profile parameters ($vlan, $native_vlan, $allowed_vlans).
     """
     # 1. GLOBAL LAYER
     raw_global = device_model.get("global", {})
@@ -95,24 +144,32 @@ def resolve_device_config(
     # 2. INTERMEDIARY LAYER
     raw_inter = device_model.get("intermediary", {})
 
+    # Build VLAN lookup: start with catalog VLANs, then apply device-level VLANs
+    vlan_lookup: dict[str, dict[str, Any]] = {
+        lbl: dict(cfg) for lbl, cfg in catalog.intermediary.get("vlans", {}).items()
+    }
+
+    raw_vlans = raw_inter.get("vlans", {})
     resolved_vlans: dict[str, dict[str, Any]] = {}
-    for vlan_label in raw_inter.get("vlans", []):
-        try:
-            resolved_vlans[vlan_label] = dict(
-                catalog.get_intermediary("vlans", vlan_label)
-            )
-        except KeyError as exc:
-            raise ResolutionError(str(exc)) from exc
+    if isinstance(raw_vlans, dict):
+        for vlan_label, vlan_cfg in raw_vlans.items():
+            resolved_vlans[vlan_label] = dict(vlan_cfg)
+            vlan_lookup[vlan_label] = dict(vlan_cfg)
+    elif isinstance(raw_vlans, list):
+        for vlan_label in raw_vlans:
+            try:
+                resolved_vlans[vlan_label] = dict(
+                    catalog.get_intermediary("vlans", vlan_label)
+                )
+            except KeyError as exc:
+                raise ResolutionError(str(exc)) from exc
 
     resolved_svis: dict[str, dict[str, Any]] = {}
     for svi_label, svi_cfg in raw_inter.get("svis", {}).items():
         vlan_label = svi_cfg.get("vlan")
-        try:
-            vlan = catalog.get_intermediary("vlans", vlan_label)
-        except KeyError as exc:
-            raise ResolutionError(f"SVI '{svi_label}': {exc}") from exc
+        vlan = _lookup_vlan(vlan_label, vlan_lookup, f"SVI '{svi_label}'")
         resolved_svis[svi_label] = {
-            "vlan": {"label": vlan_label, **vlan},
+            "vlan": vlan,
             "description": svi_cfg.get("description", ""),
             "enabled": svi_cfg.get("enabled", True),
             "ipv4": svi_cfg.get("ipv4"),
@@ -131,7 +188,13 @@ def resolve_device_config(
             "id": lag_cfg.get("id"),
             "description": lag_cfg.get("description", ""),
             "lacp": {"label": lacp_label, **lacp},
-            "config": _resolve_interface_profile(profile_label, catalog),
+            "config": _resolve_interface_profile(
+                profile_label,
+                catalog,
+                vlan_lookup,
+                params=lag_cfg,
+                context=f"LAG '{lag_label}'",
+            ),
         }
 
     # 3. INTERFACE LAYER
@@ -182,7 +245,13 @@ def resolve_device_config(
                 "port": coords,
                 "description": iface_cfg.get("description", ""),
                 "type": "port",
-                "config": _resolve_interface_profile(profile_label, catalog),
+                "config": _resolve_interface_profile(
+                    profile_label,
+                    catalog,
+                    vlan_lookup,
+                    params=iface_cfg,
+                    context=f"Interface '{port_id}'",
+                ),
             }
 
     return {

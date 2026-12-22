@@ -1,0 +1,11 @@
+layer: interface
+type: interface_profile
+name: trunk
+config:
+  enabled: true
+  mode: trunk
+  native_vlan: $native_vlan
+  allowed_vlans: $allowed_vlans
+  stp: uplink_standard
+  poe: poe_disabled
+  dot1x: dot1x_disabled

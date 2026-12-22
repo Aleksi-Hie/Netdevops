@@ -2,12 +2,10 @@ vendor: aruba_cx
 
 default_global_profile: access_switch
 
+# Optional: override auto-generated labels for well-known VLAN IDs.
+# Any other VLANs are auto-discovered from the config using their VLAN name.
 vlan_mappings:
   10: mgmt
-  20: users
-  30: voice
-  40: wifi_ap
-  999: blackhole
 
 lacp_mappings:
   active: lacp_active
@@ -31,31 +29,36 @@ interface_profile_rules:
       - "^spanning-tree admin-edge$"
       - "^spanning-tree bpdu-guard$"
 
-  - profile: workstation
+  - profile: access_dot1x
     match_all:
-      - "^vlan access 20$"
+      - "^aaa authentication port-access dot1x\\b"
     consume:
-      - "^vlan access 20$"
-      - "^vlan trunk allowed 30$"
+      - "^vlan access \\d+$"
+      - "^vlan trunk allowed \\d+$"
       - "^spanning-tree admin-edge$"
       - "^spanning-tree bpdu-guard$"
       - "^aaa authentication port-access dot1x authenticator$"
       - "^aaa authentication port-access mac-auth$"
       - "^power-over-ethernet$"
 
-  - profile: ap_trunk
+  - profile: access_static
     match_all:
-      - "^vlan trunk native 40$"
+      - "^vlan access (?P<vlan>\\d+)$"
+    match_none:
+      - "^aaa authentication port-access dot1x\\b"
     consume:
-      - "^vlan trunk native 40$"
-      - "^vlan trunk allowed [0-9,]+$"
+      - "^vlan access (?P<vlan>\\d+)$"
+      - "^no aaa authentication port-access dot1x authenticator$"
       - "^spanning-tree admin-edge$"
       - "^spanning-tree bpdu-guard$"
       - "^power-over-ethernet$"
 
-  - profile: uplink_trunk
+  - profile: trunk
     match_all:
-      - "^vlan trunk native 10$"
+      - "^vlan trunk (?:native|allowed)\\b"
     consume:
-      - "^vlan trunk native 10$"
-      - "^vlan trunk allowed [0-9,]+$"
+      - "^vlan trunk native (?P<native_vlan>\\d+)$"
+      - "^vlan trunk allowed (?P<allowed_vlans>[0-9,-]+|all)$"
+      - "^spanning-tree admin-edge$"
+      - "^spanning-tree bpdu-guard$"
+      - "^power-over-ethernet$"

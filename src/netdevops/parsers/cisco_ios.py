@@ -84,15 +84,22 @@ class CiscoIosParser(BaseVendorParser):
             # VLAN block: "vlan 10" or "vlan 10,20,30"
             m_vlan = re.match(r"^vlan\s+([\d,-]+)$", stripped, re.IGNORECASE)
             if m_vlan:
+                vids: list[int] = []
                 for token in m_vlan.group(1).split(","):
                     if "-" in token:
                         start, end = token.split("-", 1)
-                        device.vlans.extend(range(int(start), int(end) + 1))
+                        vids.extend(range(int(start), int(end) + 1))
                     elif token.isdigit():
-                        device.vlans.append(int(token))
+                        vids.append(int(token))
+                vlan_name = ""
                 i += 1
                 while i < len(lines) and (lines[i].startswith(" ") or lines[i].startswith("\t")):
+                    v_line = lines[i].strip()
+                    if v_line.lower().startswith("name "):
+                        vlan_name = v_line.split(None, 1)[1].strip()
                     i += 1
+                for vid in vids:
+                    device.vlans[vid] = vlan_name if len(vids) == 1 else device.vlans.get(vid, "")
                 continue
 
             # Interface block

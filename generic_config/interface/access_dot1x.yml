@@ -1,0 +1,9 @@
+layer: interface
+type: interface_profile
+name: access_dot1x
+config:
+  enabled: true
+  mode: access
+  stp: edge_guarded
+  poe: poe_standard
+  dot1x: dot1x_workstation_voice

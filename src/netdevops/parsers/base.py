@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+import re
 from typing import Any, Callable
 
 from ..loader import ProfileCatalog
@@ -41,7 +42,7 @@ class ParsedSvi:
 @dataclass
 class ParsedRawDevice:
     hostname: str = "unknown"
-    vlans: list[int] = field(default_factory=list)
+    vlans: dict[int, str] = field(default_factory=dict)  # vlan_id -> name/description
     svis: list[ParsedSvi] = field(default_factory=list)
     lags: list[ParsedLag] = field(default_factory=list)
     interfaces: list[ParsedInterface] = field(default_factory=list)
@@ -64,7 +65,9 @@ class ParseResult:
 _PARSER_REGISTRY: dict[str, type[BaseVendorParser]] = {}
 
 
-def register_parser(vendor: str) -> Callable[[type[BaseVendorParser]], type[BaseVendorParser]]:
+def register_parser(
+    vendor: str,
+) -> Callable[[type[BaseVendorParser]], type[BaseVendorParser]]:
     """Register a vendor parser class under its vendor OS key."""
 
     def decorator(cls: type[BaseVendorParser]) -> type[BaseVendorParser]:
@@ -87,6 +90,30 @@ def list_parsers() -> list[str]:
     return sorted(_PARSER_REGISTRY.keys())
 
 
+def _slugify_vlan_name(name: str, vid: int) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "_", name.strip().lower()).strip("_")
+    return slug if slug else f"vlan_{vid}"
+
+
+def _expand_vlan_list(raw_spec: str) -> list[int] | str:
+    """Expand '10,20,30-32' into [10, 20, 30, 31, 32], or pass through 'all'."""
+    spec = raw_spec.strip().lower()
+    if spec == "all":
+        return "all"
+    ids: list[int] = []
+    for token in spec.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        if "-" in token:
+            start_s, end_s = token.split("-", 1)
+            if start_s.isdigit() and end_s.isdigit():
+                ids.extend(range(int(start_s), int(end_s) + 1))
+        elif token.isdigit():
+            ids.append(int(token))
+    return ids
+
+
 class BaseVendorParser(ABC):
     """Abstract base class for vendor-specific running-config parsers."""
 
@@ -105,26 +132,52 @@ class BaseVendorParser(ABC):
         """Parse raw vendor config and map it to the generic 3-layer device model."""
         raw = self.parse_raw(config_text)
         unmatched: list[UnmatchedReportItem] = []
-        unmapped_vlans: list[int] = []
 
-        # 1. VLAN labels
-        vlan_labels: list[str] = []
-        for vid in raw.vlans:
+        # 1. Auto-discover VLANs (ID + name) directly from the device config
+        vlans_out: dict[str, dict[str, Any]] = {}
+        vid_to_label: dict[int, str] = {}
+
+        def _ensure_vlan(vid: int, name: str = "") -> str:
+            if vid in vid_to_label:
+                return vid_to_label[vid]
             if vid in rules.vlan_mappings:
-                lbl = rules.vlan_mappings[vid]
-                if lbl not in vlan_labels:
-                    vlan_labels.append(lbl)
+                label = rules.vlan_mappings[vid]
             else:
-                unmapped_vlans.append(vid)
+                base = _slugify_vlan_name(name, vid)
+                label = base if base not in vlans_out else f"{base}_{vid}"
+            vid_to_label[vid] = label
+            vlans_out[label] = {
+                "id": vid,
+                "name": name or f"VLAN_{vid}",
+            }
+            return label
+
+        for vid, vname in sorted(raw.vlans.items()):
+            _ensure_vlan(vid, vname)
+
+        def _convert_captures(captures: dict[str, str]) -> dict[str, Any]:
+            """Convert captured VLAN IDs/lists into discovered VLAN labels."""
+            params: dict[str, Any] = {}
+            for key, value in captures.items():
+                if key in {"vlan", "access_vlan", "native_vlan", "voice_vlan"}:
+                    if value.isdigit():
+                        params[key] = _ensure_vlan(int(value))
+                    else:
+                        params[key] = value
+                elif key == "allowed_vlans":
+                    expanded = _expand_vlan_list(value)
+                    if expanded == "all":
+                        params[key] = "all"
+                    else:
+                        params[key] = [_ensure_vlan(vid) for vid in expanded]
+                else:
+                    params[key] = value
+            return params
 
         # 2. SVIs
         svis_out: dict[str, dict[str, Any]] = {}
         for svi in raw.svis:
-            vlan_label = rules.vlan_mappings.get(svi.vlan_id)
-            if not vlan_label:
-                if svi.vlan_id not in unmapped_vlans:
-                    unmapped_vlans.append(svi.vlan_id)
-                continue
+            vlan_label = _ensure_vlan(svi.vlan_id)
             svi_entry: dict[str, Any] = {
                 "vlan": vlan_label,
                 "description": svi.description,
@@ -161,19 +214,20 @@ class BaseVendorParser(ABC):
                     )
                 )
 
-            lags_out[lag_label] = {
+            lag_entry: dict[str, Any] = {
                 "id": lag.lag_id,
                 "description": lag.description,
                 "lacp": lacp_label,
                 "profile": outcome.profile,
             }
+            lag_entry.update(_convert_captures(outcome.captures))
+            lags_out[lag_label] = lag_entry
 
-        # 4. Physical interfaces (1-based stack/slot/port -> profile or lag + description)
+        # 4. Physical interfaces (1-based stack/slot/port -> profile/lag + description + wildcards)
         interfaces_out: dict[str, dict[str, Any]] = {}
         for iface in raw.interfaces:
             if iface.lag_id is not None:
                 lag_label = lag_id_to_label.get(iface.lag_id, f"lag_{iface.lag_id}")
-                # Check if any unexpected lines remained on a LAG member
                 outcome = rules.match_lines(iface.lines)
                 if outcome.unmatched_lines:
                     unmatched.append(
@@ -197,10 +251,12 @@ class BaseVendorParser(ABC):
                             unmatched_lines=outcome.unmatched_lines,
                         )
                     )
-                interfaces_out[iface.port_id] = {
+                iface_entry: dict[str, Any] = {
                     "profile": outcome.profile,
                     "description": iface.description,
                 }
+                iface_entry.update(_convert_captures(outcome.captures))
+                interfaces_out[iface.port_id] = iface_entry
 
         device_model: dict[str, Any] = {
             "schema_version": "1.0",
@@ -209,7 +265,7 @@ class BaseVendorParser(ABC):
                 "profile": rules.default_global_profile,
             },
             "intermediary": {
-                "vlans": vlan_labels,
+                "vlans": vlans_out,
                 "svis": svis_out,
                 "lags": lags_out,
             },
@@ -219,5 +275,5 @@ class BaseVendorParser(ABC):
         return ParseResult(
             device_model=device_model,
             unmatched=unmatched,
-            unmapped_vlans=unmapped_vlans,
+            unmapped_vlans=[],
         )
