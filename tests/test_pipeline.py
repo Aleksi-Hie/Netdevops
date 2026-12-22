@@ -137,6 +137,62 @@ class TestNetDevOpsPipeline(unittest.TestCase):
             [10, 20, 30, 40],
         )
 
+    def test_aruba_cx_nested_dot1x_enable_vs_disabled(self) -> None:
+        rules = load_vendor_rules(RULES_DIR / "aruba_cx.yml", catalog=self.catalog)
+        parser = get_parser("aruba_cx")
+        cfg = """\
+hostname sw-dot1x-test
+vlan 105
+    name PRINTERS
+interface 1/1/1
+    vlan access 105
+    aaa authentication port-access dot1x authenticator
+        max-eapol-requests 2
+        max-retries 2
+        quiet-period 30
+        enable
+interface 1/1/2
+    vlan access 105
+    aaa authentication port-access dot1x authenticator
+        max-eapol-requests 2
+        quiet-period 30
+"""
+        result = parser.parse(cfg, rules=rules, catalog=self.catalog)
+        self.assertEqual(result.device_model["interface"]["1/1/1"]["profile"], "access_dot1x")
+        self.assertEqual(result.device_model["interface"]["1/1/2"]["profile"], "access_static")
+        self.assertEqual(result.device_model["interface"]["1/1/2"]["vlan"], "printers")
+        self.assertEqual(result.unmatched, [])
+
+    def test_cisco_ios_dot1x_ibns1_ibns2_and_disabled(self) -> None:
+        rules = load_vendor_rules(RULES_DIR / "cisco_ios.yml", catalog=self.catalog)
+        parser = get_parser("cisco_ios")
+        cfg = """\
+hostname sw-cisco-dot1x
+vlan 105
+ name PRINTERS
+interface GigabitEthernet1/0/1
+ switchport mode access
+ switchport access vlan 105
+ dot1x pae authenticator
+ authentication port-control auto
+interface GigabitEthernet1/0/2
+ switchport mode access
+ switchport access vlan 105
+ dot1x pae authenticator
+ service-policy type control subscriber DOT1X_POLICY
+interface GigabitEthernet1/0/3
+ switchport mode access
+ switchport access vlan 105
+ dot1x pae authenticator
+ authentication port-control force-authorized
+"""
+        result = parser.parse(cfg, rules=rules, catalog=self.catalog)
+        self.assertEqual(result.device_model["interface"]["1/1/1"]["profile"], "access_dot1x")
+        self.assertEqual(result.device_model["interface"]["1/1/2"]["profile"], "access_dot1x")
+        self.assertEqual(result.device_model["interface"]["1/1/3"]["profile"], "access_static")
+        self.assertEqual(result.device_model["interface"]["1/1/3"]["vlan"], "printers")
+        self.assertEqual(result.unmatched, [])
+
 
 if __name__ == "__main__":
     unittest.main()

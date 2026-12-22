@@ -22,6 +22,52 @@ _IP_CIDR_RE = re.compile(r"^ip\s+address\s+(\d+\.\d+\.\d+\.\d+/\d+)$", re.IGNORE
 _DEF_ROUTE_RE = re.compile(r"^ip\s+route\s+0\.0\.0\.0/0\s+(\d+\.\d+\.\d+\.\d+)$", re.IGNORECASE)
 
 
+def _flatten_indented_block(raw_block_lines: list[str]) -> list[str]:
+    """Flatten nested Aruba AOS-CX sub-commands onto their full ancestor path.
+
+    Handles any number of sub-commands in any order (e.g. 'enable' appearing
+    after several other options) and arbitrary nesting depth.
+
+    For example:
+        aaa authentication port-access dot1x authenticator
+            max-retries 2
+            quiet-period 30
+            enable
+    becomes:
+        "aaa authentication port-access dot1x authenticator max-retries 2"
+        "aaa authentication port-access dot1x authenticator quiet-period 30"
+        "aaa authentication port-access dot1x authenticator enable"
+
+    A parent line with no deeper children is emitted as-is.
+    """
+    entries: list[tuple[int, str]] = []
+    for raw in raw_block_lines:
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        indent = len(raw) - len(raw.lstrip(" \t"))
+        entries.append((indent, stripped))
+
+    if not entries:
+        return []
+
+    flattened: list[str] = []
+    # Stack of (indent, text) representing active parent contexts
+    stack: list[tuple[int, str]] = []
+
+    for idx, (indent, text) in enumerate(entries):
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        stack.append((indent, text))
+
+        next_indent = entries[idx + 1][0] if idx + 1 < len(entries) else -1
+        # Emit leaf commands (lines that do not open a deeper sub-block)
+        if next_indent <= indent:
+            flattened.append(" ".join(part for _, part in stack))
+
+    return flattened
+
+
 @register_parser("aruba_cx")
 class ArubaCxParser(BaseVendorParser):
     """Parser for Aruba AOS-CX switch running configurations."""
@@ -62,11 +108,12 @@ class ArubaCxParser(BaseVendorParser):
 
             if stripped.lower().startswith("interface "):
                 raw_name = stripped.split(None, 1)[1].strip()
-                block: list[str] = []
+                raw_block: list[str] = []
                 i += 1
                 while i < len(lines) and (lines[i].startswith(" ") or lines[i].startswith("\t")):
-                    block.append(lines[i].strip())
+                    raw_block.append(lines[i].rstrip())
                     i += 1
+                block = _flatten_indented_block(raw_block)
 
                 # LAG interface: "interface lag 1"
                 m_lag = _LAG_RE.match(raw_name)

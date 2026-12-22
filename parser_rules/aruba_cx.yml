@@ -31,24 +31,25 @@ interface_profile_rules:
 
   - profile: access_dot1x
     match_all:
-      - "^aaa authentication port-access dot1x\\b"
+      - "^aaa authentication port-access dot1x authenticator enable$"
     consume:
       - "^vlan access \\d+$"
       - "^vlan trunk allowed \\d+$"
       - "^spanning-tree admin-edge$"
       - "^spanning-tree bpdu-guard$"
-      - "^aaa authentication port-access dot1x authenticator$"
-      - "^aaa authentication port-access mac-auth$"
+      - "^aaa authentication port-access dot1x authenticator\\b.*$"
+      - "^aaa authentication port-access mac-auth\\b.*$"
       - "^power-over-ethernet$"
 
   - profile: access_static
     match_all:
       - "^vlan access (?P<vlan>\\d+)$"
     match_none:
-      - "^aaa authentication port-access dot1x\\b"
+      - "^aaa authentication port-access dot1x authenticator enable$"
     consume:
       - "^vlan access (?P<vlan>\\d+)$"
-      - "^no aaa authentication port-access dot1x authenticator$"
+      - "^aaa authentication port-access dot1x authenticator\\b.*$"
+      - "^aaa authentication port-access mac-auth$"
       - "^spanning-tree admin-edge$"
       - "^spanning-tree bpdu-guard$"
       - "^power-over-ethernet$"

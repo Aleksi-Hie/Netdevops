@@ -33,6 +33,9 @@ interface_profile_rules:
     match_all:
       - "^switchport mode access$"
       - "^dot1x pae authenticator$"
+    match_any:
+      - "^authentication port-control auto$"
+      - "^service-policy type control subscriber\\b"
     consume:
       - "^switchport mode access$"
       - "^switchport access vlan \\d+$"
@@ -40,7 +43,8 @@ interface_profile_rules:
       - "^spanning-tree portfast$"
       - "^spanning-tree bpduguard enable$"
       - "^authentication port-control auto$"
-      - "^authentication host-mode multi-domain$"
+      - "^authentication host-mode \\S+$"
+      - "^service-policy type control subscriber\\b.*$"
       - "^dot1x pae authenticator$"
       - "^mab$"
       - "^power inline auto$"
@@ -50,11 +54,14 @@ interface_profile_rules:
       - "^switchport mode access$"
       - "^switchport access vlan (?P<vlan>\\d+)$"
     match_none:
-      - "^dot1x pae authenticator$"
+      - "^authentication port-control auto$"
+      - "^service-policy type control subscriber\\b"
     consume:
       - "^switchport mode access$"
       - "^switchport access vlan (?P<vlan>\\d+)$"
       - "^switchport voice vlan \\d+$"
+      - "^dot1x pae authenticator$"
+      - "^authentication port-control force-authorized$"
       - "^spanning-tree portfast$"
       - "^spanning-tree bpduguard enable$"
       - "^power inline auto$"
