@@ -1,0 +1,64 @@
+vendor: arista_eos
+
+default_global_profile: access_switch
+
+vlan_mappings:
+  10: mgmt
+
+lacp_mappings:
+  active: lacp_active
+  passive: lacp_passive
+  "on": lacp_static
+
+ignore_lines:
+  - "^!$"
+  - "^no shutdown$"
+
+interface_profile_rules:
+  - profile: unused
+    match_all:
+      - "^shutdown$"
+    consume:
+      - "^shutdown$"
+      - "^switchport mode access$"
+      - "^switchport access vlan \\d+$"
+      - "^poe disabled$"
+
+  - profile: access_dot1x
+    match_all:
+      - "^dot1x pae authenticator$"
+      - "^dot1x port-control auto$"
+    consume:
+      - "^switchport mode access$"
+      - "^switchport access vlan \\d+$"
+      - "^switchport phone vlan \\d+$"
+      - "^dot1x pae authenticator$"
+      - "^dot1x port-control auto$"
+      - "^dot1x mac based authentication$"
+      - "^dot1x host-mode\\b.*$"
+      - "^spanning-tree portfast$"
+      - "^spanning-tree bpduguard enable$"
+
+  - profile: access_static
+    match_all:
+      - "^switchport access vlan (?P<vlan>\\d+)$"
+    match_none:
+      - "^dot1x port-control auto$"
+      - "^switchport mode trunk$"
+    consume:
+      - "^switchport mode access$"
+      - "^switchport access vlan (?P<vlan>\\d+)$"
+      - "^dot1x pae authenticator$"
+      - "^dot1x port-control force-authorized$"
+      - "^spanning-tree portfast$"
+      - "^spanning-tree bpduguard enable$"
+
+  - profile: trunk
+    match_all:
+      - "^switchport mode trunk$"
+    consume:
+      - "^switchport mode trunk$"
+      - "^switchport trunk native vlan (?P<native_vlan>\\d+)$"
+      - "^switchport trunk allowed vlan (?P<allowed_vlans>[0-9,-]+|all)$"
+      - "^spanning-tree portfast$"
+      - "^spanning-tree bpduguard enable$"

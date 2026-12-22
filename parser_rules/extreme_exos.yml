@@ -1,0 +1,48 @@
+vendor: extreme_exos
+
+default_global_profile: access_switch
+
+vlan_mappings:
+  10: mgmt
+
+lacp_mappings:
+  lacp: lacp_active
+  static: lacp_static
+
+ignore_lines: []
+
+interface_profile_rules:
+  - profile: unused
+    match_all:
+      - "^disable port$"
+    consume:
+      - "^disable port$"
+      - "^untagged vlan \\d+$"
+
+  - profile: access_dot1x
+    match_all:
+      - "^enable netlogin\\b.*dot1x\\b"
+    consume:
+      - "^enable netlogin\\b.*$"
+      - "^untagged vlan \\d+$"
+      - "^allowed vlans [0-9,]+$"
+      - "^mode trunk$"
+
+  - profile: trunk
+    match_all:
+      - "^mode trunk$"
+    match_none:
+      - "^enable netlogin\\b.*dot1x\\b"
+    consume:
+      - "^mode trunk$"
+      - "^untagged vlan (?P<native_vlan>\\d+)$"
+      - "^allowed vlans (?P<allowed_vlans>[0-9,]+)$"
+
+  - profile: access_static
+    match_all:
+      - "^untagged vlan (?P<vlan>\\d+)$"
+    match_none:
+      - "^enable netlogin\\b.*dot1x\\b"
+      - "^mode trunk$"
+    consume:
+      - "^untagged vlan (?P<vlan>\\d+)$"

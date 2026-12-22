@@ -1,0 +1,54 @@
+vendor: aruba_procurve
+
+default_global_profile: access_switch
+
+vlan_mappings:
+  10: mgmt
+
+lacp_mappings:
+  lacp: lacp_active
+  trunk: lacp_static
+
+ignore_lines:
+  - "^exit$"
+
+interface_profile_rules:
+  - profile: unused
+    match_all:
+      - "^disable$"
+    consume:
+      - "^disable$"
+      - "^untagged vlan \\d+$"
+      - "^no power-over-ethernet$"
+
+  - profile: access_dot1x
+    match_all:
+      - "^aaa port-access authenticator$"
+    consume:
+      - "^aaa port-access authenticator$"
+      - "^aaa port-access mac-based$"
+      - "^untagged vlan \\d+$"
+      - "^allowed vlans [0-9,]+$"
+      - "^mode trunk$"
+      - "^spanning-tree\\b.*$"
+
+  - profile: trunk
+    match_all:
+      - "^mode trunk$"
+    match_none:
+      - "^aaa port-access authenticator$"
+    consume:
+      - "^mode trunk$"
+      - "^untagged vlan (?P<native_vlan>\\d+)$"
+      - "^allowed vlans (?P<allowed_vlans>[0-9,]+)$"
+      - "^spanning-tree\\b.*$"
+
+  - profile: access_static
+    match_all:
+      - "^untagged vlan (?P<vlan>\\d+)$"
+    match_none:
+      - "^aaa port-access authenticator$"
+      - "^mode trunk$"
+    consume:
+      - "^untagged vlan (?P<vlan>\\d+)$"
+      - "^spanning-tree\\b.*$"

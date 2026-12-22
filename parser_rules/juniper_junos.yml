@@ -1,0 +1,48 @@
+vendor: juniper_junos
+
+default_global_profile: access_switch
+
+vlan_mappings:
+  10: mgmt
+
+lacp_mappings:
+  active: lacp_active
+  passive: lacp_passive
+  static: lacp_static
+
+ignore_lines: []
+
+interface_profile_rules:
+  - profile: unused
+    match_all:
+      - "^disable$"
+    consume:
+      - "^disable$"
+      - "^interface-mode access$"
+      - "^vlan members \\S+$"
+
+  - profile: access_dot1x
+    match_all:
+      - "^dot1x authenticator\\b"
+    consume:
+      - "^dot1x authenticator\\b.*$"
+      - "^interface-mode access$"
+      - "^vlan members \\S+$"
+
+  - profile: trunk
+    match_all:
+      - "^interface-mode trunk$"
+    consume:
+      - "^interface-mode trunk$"
+      - "^native-vlan-id (?P<native_vlan>\\d+)$"
+      - "^vlan members (?P<allowed_vlans>[0-9,]+|all)$"
+
+  - profile: access_static
+    match_all:
+      - "^interface-mode access$"
+      - "^vlan members (?P<vlan>\\d+)$"
+    match_none:
+      - "^dot1x authenticator\\b"
+    consume:
+      - "^interface-mode access$"
+      - "^vlan members (?P<vlan>\\d+)$"

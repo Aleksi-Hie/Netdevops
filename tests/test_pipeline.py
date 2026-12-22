@@ -237,6 +237,113 @@ interface GigabitEthernet1/0/3
             [10, 20, 30, 40],
         )
 
+    def _assert_common_edge_switch(
+        self,
+        vendor: str,
+        cfg_file: str,
+        expected_hostname: str,
+        expected_ip: str,
+        expected_printer_label: str,
+        expected_lag_key: str,
+        expected_lag_ports: tuple[str, str],
+        expected_unmatched_substr: str,
+    ) -> None:
+        self.assertIn(vendor, list_parsers())
+        rules = load_vendor_rules(RULES_DIR / f"{vendor}.yml", catalog=self.catalog)
+        parser = get_parser(vendor)
+        raw_cfg = (EXAMPLES_DIR / cfg_file).read_text(encoding="utf-8")
+
+        result = parser.parse(raw_cfg, rules=rules, catalog=self.catalog)
+        model = result.device_model
+
+        self.assertEqual(model["global"]["hostname"], expected_hostname)
+        self.assertEqual(model["intermediary"]["svis"]["mgmt"]["ipv4"], expected_ip)
+        self.assertEqual(model["intermediary"]["svis"]["mgmt"]["gateway"], "10.10.10.1")
+        self.assertEqual(model["intermediary"]["vlans"][expected_printer_label]["id"], 105)
+
+        self.assertEqual(model["interface"]["1/1/1"]["profile"], "access_dot1x")
+        self.assertEqual(model["interface"]["1/1/2"]["profile"], "access_static")
+        self.assertEqual(model["interface"]["1/1/2"]["vlan"], expected_printer_label)
+        self.assertEqual(model["interface"]["1/1/23"]["profile"], "unused")
+        self.assertEqual(model["interface"]["1/1/24"]["profile"], "trunk")
+        self.assertEqual(model["interface"]["1/1/24"]["native_vlan"], "wifi_ap_mgmt")
+        self.assertEqual(model["interface"]["1/1/24"]["allowed_vlans"], ["corp_users", "wifi_ap_mgmt"])
+
+        for lag_port in expected_lag_ports:
+            self.assertEqual(model["interface"][lag_port]["lag"], expected_lag_key)
+
+        self.assertEqual(len(result.unmatched), 1)
+        self.assertTrue(
+            any(expected_unmatched_substr in ln for ln in result.unmatched[0].unmatched_lines),
+            f"Expected '{expected_unmatched_substr}' in {result.unmatched[0].unmatched_lines}",
+        )
+
+        # Full resolution succeeds for every vendor
+        resolved = resolve_device_config(model, self.catalog)
+        self.assertEqual(resolved["interface"]["1/1/2"]["config"]["access_vlan"]["id"], 105)
+        self.assertEqual(resolved["interface"]["1/1/24"]["config"]["native_vlan"]["id"], 40)
+        self.assertEqual(resolved["intermediary"]["lags"][expected_lag_key]["lacp"]["mode"], "active")
+
+    def test_parse_aruba_procurve(self) -> None:
+        self._assert_common_edge_switch(
+            vendor="aruba_procurve",
+            cfg_file="raw_aruba_procurve.cfg",
+            expected_hostname="sw-procurve-2930f",
+            expected_ip="10.10.10.5/24",
+            expected_printer_label="printers_hp",
+            expected_lag_key="lag_1",
+            expected_lag_ports=("1/1/25", "1/1/26"),
+            expected_unmatched_substr="speed-duplex 100-full",
+        )
+
+    def test_parse_juniper_junos(self) -> None:
+        self._assert_common_edge_switch(
+            vendor="juniper_junos",
+            cfg_file="raw_juniper_junos.cfg",
+            expected_hostname="sw-juniper-ex3400",
+            expected_ip="10.10.10.6/24",
+            expected_printer_label="printers_jnpr",
+            expected_lag_key="lag_1",
+            expected_lag_ports=("1/3/1", "1/3/2"),
+            expected_unmatched_substr="ether-options speed 100m",
+        )
+
+    def test_parse_extreme_exos(self) -> None:
+        self._assert_common_edge_switch(
+            vendor="extreme_exos",
+            cfg_file="raw_extreme_exos.cfg",
+            expected_hostname="sw-extreme-x440",
+            expected_ip="10.10.10.7/24",
+            expected_printer_label="printers_ex",
+            expected_lag_key="lag_25",
+            expected_lag_ports=("1/1/25", "1/1/26"),
+            expected_unmatched_substr="auto off speed 100 duplex full",
+        )
+
+    def test_parse_arista_eos(self) -> None:
+        self._assert_common_edge_switch(
+            vendor="arista_eos",
+            cfg_file="raw_arista_eos.cfg",
+            expected_hostname="sw-arista-720xp",
+            expected_ip="10.10.10.8/24",
+            expected_printer_label="printers_arista",
+            expected_lag_key="lag_1",
+            expected_lag_ports=("1/1/25", "1/1/26"),
+            expected_unmatched_substr="speed forced 100full",
+        )
+
+    def test_parse_alcatel_aos(self) -> None:
+        self._assert_common_edge_switch(
+            vendor="alcatel_aos",
+            cfg_file="raw_alcatel_aos.cfg",
+            expected_hostname="sw-alcatel-os6860",
+            expected_ip="10.10.10.9/24",
+            expected_printer_label="printers_alu",
+            expected_lag_key="lag_1",
+            expected_lag_ports=("1/1/25", "1/1/26"),
+            expected_unmatched_substr="speed 100",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
