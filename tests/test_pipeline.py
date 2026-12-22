@@ -220,6 +220,9 @@ interface GigabitEthernet1/0/3
         self.assertEqual(model["interface"]["1/2/1"]["lag"], "lag_1")
         self.assertEqual(model["interface"]["1/2/2"]["lag"], "lag_1")
 
+        # Auto-created unused port-channels (2, 3) must be ignored
+        self.assertEqual(list(model["intermediary"]["lags"].keys()), ["lag_1"])
+
         # Unmatched line on Gi1/0/2 reported cleanly
         self.assertEqual(len(result.unmatched), 1)
         self.assertIn("1/1/2", result.unmatched[0].target)

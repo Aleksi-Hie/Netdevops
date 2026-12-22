@@ -229,6 +229,13 @@ class DellOs6Parser(BaseVendorParser):
 
             i += 1
 
+        # DNOS 6 auto-creates unused port-channel interfaces by default;
+        # only keep LAGs that have at least one physical member interface.
+        used_lag_ids = {
+            iface.lag_id for iface in device.interfaces if iface.lag_id is not None
+        }
+        device.lags = [lag for lag in device.lags if lag.lag_id in used_lag_ids]
+
         if default_gateway and device.svis:
             device.svis[0].gateway = default_gateway
 
