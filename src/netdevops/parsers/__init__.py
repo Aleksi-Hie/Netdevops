@@ -1,6 +1,6 @@
 """Vendor parser package — importing registers all built-in vendor parsers."""
 
-from . import aruba_cx, cisco_ios  # noqa: F401
+from . import aruba_cx, cisco_ios, dell_os6  # noqa: F401
 from .base import (
     BaseVendorParser,
     ParsedInterface,

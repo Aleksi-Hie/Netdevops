@@ -193,6 +193,47 @@ interface GigabitEthernet1/0/3
         self.assertEqual(result.device_model["interface"]["1/1/3"]["vlan"], "printers")
         self.assertEqual(result.unmatched, [])
 
+    def test_parse_dell_os6_n2024p_end_to_end(self) -> None:
+        self.assertIn("dell_os6", list_parsers())
+        rules = load_vendor_rules(RULES_DIR / "dell_os6.yml", catalog=self.catalog)
+        parser = get_parser("dell_os6")
+        raw_cfg = (EXAMPLES_DIR / "raw_dell_n2024p.cfg").read_text(encoding="utf-8")
+
+        result = parser.parse(raw_cfg, rules=rules, catalog=self.catalog)
+        model = result.device_model
+
+        self.assertEqual(model["global"]["hostname"], "sw-dell-n2024p")
+        self.assertEqual(model["intermediary"]["vlans"]["mgmt"], {"id": 10, "name": "MANAGEMENT"})
+        self.assertEqual(model["intermediary"]["vlans"]["printers_dell"], {"id": 105, "name": "PRINTERS_DELL"})
+        self.assertEqual(model["intermediary"]["svis"]["mgmt"]["ipv4"], "10.10.10.4/24")
+        self.assertEqual(model["intermediary"]["svis"]["mgmt"]["gateway"], "10.10.10.1")
+
+        # Gi1/0/1..24 -> 1/1/1..24 and Te1/0/1..2 -> 1/2/1..2 (no collision!)
+        self.assertEqual(model["interface"]["1/1/1"]["profile"], "access_dot1x")
+        self.assertEqual(model["interface"]["1/1/1"]["description"], "Desk 401")
+        self.assertEqual(model["interface"]["1/1/2"]["profile"], "access_static")
+        self.assertEqual(model["interface"]["1/1/2"]["vlan"], "printers_dell")
+        self.assertEqual(model["interface"]["1/1/23"]["profile"], "unused")
+        self.assertEqual(model["interface"]["1/1/24"]["profile"], "trunk")
+        self.assertEqual(model["interface"]["1/1/24"]["native_vlan"], "wifi_ap_mgmt")
+        self.assertEqual(model["interface"]["1/1/24"]["allowed_vlans"], ["corp_users", "wifi_ap_mgmt"])
+        self.assertEqual(model["interface"]["1/2/1"]["lag"], "lag_1")
+        self.assertEqual(model["interface"]["1/2/2"]["lag"], "lag_1")
+
+        # Unmatched line on Gi1/0/2 reported cleanly
+        self.assertEqual(len(result.unmatched), 1)
+        self.assertIn("1/1/2", result.unmatched[0].target)
+        self.assertIn("storm-control broadcast", result.unmatched[0].unmatched_lines)
+
+        # Full resolution expands all wildcards cleanly
+        resolved = resolve_device_config(model, self.catalog)
+        self.assertEqual(resolved["interface"]["1/1/2"]["config"]["access_vlan"]["id"], 105)
+        self.assertEqual(resolved["intermediary"]["lags"]["lag_1"]["lacp"]["mode"], "active")
+        self.assertEqual(
+            [v["id"] for v in resolved["intermediary"]["lags"]["lag_1"]["config"]["allowed_vlans"]],
+            [10, 20, 30, 40],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

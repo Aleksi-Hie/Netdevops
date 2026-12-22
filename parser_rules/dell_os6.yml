@@ -1,0 +1,77 @@
+vendor: dell_os6
+
+default_global_profile: access_switch
+
+# Optional: override auto-generated labels for well-known VLAN IDs.
+vlan_mappings:
+  10: mgmt
+
+lacp_mappings:
+  active: lacp_active
+  passive: lacp_passive
+  "on": lacp_static
+  auto: lacp_active
+
+ignore_lines:
+  - "^!$"
+  - "^exit$"
+  - "^no shutdown$"
+
+interface_profile_rules:
+  - profile: unused
+    match_all:
+      - "^shutdown$"
+    consume:
+      - "^shutdown$"
+      - "^switchport mode access$"
+      - "^switchport access vlan \\d+$"
+      - "^power inline never$"
+      - "^spanning-tree portfast$"
+      - "^spanning-tree bpduguard$"
+
+  - profile: access_dot1x
+    match_any:
+      - "^dot1x port-control auto$"
+      - "^dot1x port-control mac-based$"
+    consume:
+      - "^switchport mode access$"
+      - "^switchport access vlan \\d+$"
+      - "^switchport voice vlan \\d+$"
+      - "^dot1x port-control (?:auto|mac-based)$"
+      - "^dot1x reauthentication$"
+      - "^dot1x timeout\\b.*$"
+      - "^authentication order\\b.*$"
+      - "^authentication priority\\b.*$"
+      - "^mab$"
+      - "^spanning-tree portfast$"
+      - "^spanning-tree bpduguard$"
+      - "^power inline auto$"
+
+  - profile: access_static
+    match_all:
+      - "^switchport access vlan (?P<vlan>\\d+)$"
+    match_none:
+      - "^dot1x port-control (?:auto|mac-based)$"
+      - "^switchport mode (?:trunk|general)$"
+    consume:
+      - "^switchport mode access$"
+      - "^switchport access vlan (?P<vlan>\\d+)$"
+      - "^switchport voice vlan \\d+$"
+      - "^dot1x port-control force-authorized$"
+      - "^spanning-tree portfast$"
+      - "^spanning-tree bpduguard$"
+      - "^power inline auto$"
+
+  - profile: trunk
+    match_any:
+      - "^switchport mode trunk$"
+      - "^switchport mode general$"
+    consume:
+      - "^switchport mode (?:trunk|general)$"
+      - "^switchport trunk native vlan (?P<native_vlan>\\d+)$"
+      - "^switchport trunk allowed vlan (?:add )?(?P<allowed_vlans>[0-9,-]+|all)$"
+      - "^switchport general pvid (?P<native_vlan>\\d+)$"
+      - "^switchport general allowed vlan add (?P<allowed_vlans>[0-9,-]+)(?: tagged| untagged)?$"
+      - "^spanning-tree portfast$"
+      - "^spanning-tree bpduguard$"
+      - "^power inline auto$"
