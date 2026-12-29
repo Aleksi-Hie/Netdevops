@@ -111,9 +111,21 @@ class ExtremeExosParser(BaseVendorParser):
                 default_gateway = m.group(1)
                 continue
 
-            # Create VLAN: create vlan "MANAGEMENT" tag 10
+            # Create VLAN (1-line: create vlan "MANAGEMENT" tag 10)
             m = re.match(
                 r"^create\s+vlan\s+(\"[^\"]+\"|\S+)\s+tag\s+(\d+)$",
+                line,
+                re.IGNORECASE,
+            )
+            if m:
+                vname, vid = _unquote(m.group(1)), int(m.group(2))
+                device.vlans[vid] = vname
+                vlan_name_to_id[vname.lower()] = vid
+                continue
+
+            # Configure VLAN tag (2-line format: create vlan "X" + configure vlan X tag 50)
+            m = re.match(
+                r"^configure\s+vlan\s+(\"[^\"]+\"|\S+)\s+tag\s+(\d+)$",
                 line,
                 re.IGNORECASE,
             )

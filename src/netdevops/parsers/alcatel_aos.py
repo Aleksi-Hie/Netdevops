@@ -84,10 +84,22 @@ class AlcatelAosParser(BaseVendorParser):
 
             # VLAN definition (AOS 8: vlan 10 name "MANAGEMENT", AOS 6: vlan 10 enable name "MANAGEMENT")
             m = re.match(
-                r"^vlan\s+(\d+)\s+(?:enable\s+)?name\s+(.+)$", line, re.IGNORECASE
+                r"^vlan\s+(\d+)\s+(?:(?:enable|admin-state\s+enable)\s+)?name\s+(.+)$",
+                line,
+                re.IGNORECASE,
             )
             if m:
                 device.vlans[int(m.group(1))] = _unquote(m.group(2))
+                continue
+
+            # Unnamed VLAN definition (e.g. "vlan 50", "vlan 50 enable", "vlan 50 admin-state enable")
+            m = re.match(
+                r"^vlan\s+(\d+)(?:\s+(?:enable|admin-state\s+(?:enable|disable)))?$",
+                line,
+                re.IGNORECASE,
+            )
+            if m:
+                device.vlans.setdefault(int(m.group(1)), "")
                 continue
 
             # SVI: ip interface "MANAGEMENT" address 10.10.10.9 mask 255.255.255.0 vlan 10

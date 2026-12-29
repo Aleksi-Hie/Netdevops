@@ -454,6 +454,42 @@ interface GigabitEthernet1/0/3
         rc = cli_main(["validate", "--device", str(EXAMPLES_DIR / "sw-access-floor2.yml"), "--target", "aruba_cx"])
         self.assertEqual(rc, 0)
 
+    def test_unused_vlans_copied_and_rendered_across_all_vendors(self) -> None:
+        """VLANs declared on a switch must be preserved and rendered even if unused by any interface."""
+        vendor_snippets = {
+            "cisco_ios": "hostname sw1\nvlan 50\n name SPARE_LAB\nvlan 60,61\n",
+            "aruba_cx": "hostname sw1\nvlan 50\n    name SPARE_LAB\nvlan 60-61\n",
+            "dell_os6": 'hostname "sw1"\nvlan 50,60-61\nexit\nvlan 50\nname "SPARE_LAB"\nexit\n',
+            "aruba_procurve": 'hostname "sw1"\nvlan 50\n   name "SPARE_LAB"\n   exit\nvlan 60\n   exit\nvlan 61\n   exit\n',
+            "juniper_junos": "set system host-name sw1\nset vlans SPARE_LAB vlan-id 50\nset vlans V60 vlan-id 60\nset vlans V61 vlan-id 61\n",
+            "extreme_exos": 'configure snmp sysName "sw1"\ncreate vlan "SPARE_LAB"\nconfigure vlan SPARE_LAB tag 50\ncreate vlan "V60" tag 60\ncreate vlan "V61" tag 61\n',
+            "arista_eos": "hostname sw1\nvlan 50\n   name SPARE_LAB\nvlan 60-61\n",
+            "alcatel_aos": 'system name "sw1"\nvlan 50 name "SPARE_LAB"\nvlan 60 admin-state enable\nvlan 61\n',
+        }
+        for vendor, cfg in vendor_snippets.items():
+            with self.subTest(vendor=vendor):
+                rules = load_vendor_rules(RULES_DIR / f"{vendor}.yml", catalog=self.catalog)
+                result = get_parser(vendor).parse(cfg, rules=rules, catalog=self.catalog)
+                vlans = result.device_model["intermediary"]["vlans"]
+                ids = {v["id"] for v in vlans.values()}
+                self.assertEqual(ids, {50, 60, 61})
+                self.assertEqual(vlans["spare_lab"], {"id": 50, "name": "SPARE_LAB"})
+                self.assertEqual(result.device_model["interface"], {})
+
+                # Verify all 3 unused VLANs render into target configs (even with global/SVI off)
+                for target in ("aruba_cx", "cisco_ios", "arista_eos"):
+                    rendered = render_device_sections(
+                        result.device_model,
+                        target,
+                        self.catalog,
+                        include_global=False,
+                        include_svis=False,
+                    )
+                    self.assertIn("vlan 50", rendered.commands)
+                    self.assertTrue(any("SPARE_LAB" in c for c in rendered.commands))
+                    self.assertIn("vlan 60", rendered.commands)
+                    self.assertIn("vlan 61", rendered.commands)
+
 
 if __name__ == "__main__":
     unittest.main()

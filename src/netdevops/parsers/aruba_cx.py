@@ -5,11 +5,13 @@ from __future__ import annotations
 import re
 
 from .base import (
+    MAX_VLAN_ID,
     BaseVendorParser,
     ParsedInterface,
     ParsedLag,
     ParsedRawDevice,
     ParsedSvi,
+    expand_bounded_range,
     register_parser,
 )
 
@@ -93,9 +95,18 @@ class ArubaCxParser(BaseVendorParser):
                 i += 1
                 continue
 
-            m_vlan = re.match(r"^vlan\s+(\d+)$", stripped, re.IGNORECASE)
+            m_vlan = re.match(r"^vlan\s+([\d,-]+)$", stripped, re.IGNORECASE)
             if m_vlan:
-                vid = int(m_vlan.group(1))
+                vids: list[int] = []
+                for token in m_vlan.group(1).split(","):
+                    if "-" in token:
+                        s, e = token.split("-", 1)
+                        if s.isdigit() and e.isdigit():
+                            vids.extend(expand_bounded_range(int(s), int(e), 1, MAX_VLAN_ID))
+                    elif token.isdigit():
+                        vid = int(token)
+                        if 1 <= vid <= MAX_VLAN_ID:
+                            vids.append(vid)
                 vlan_name = ""
                 i += 1
                 while i < len(lines) and (lines[i].startswith(" ") or lines[i].startswith("\t")):
@@ -103,7 +114,11 @@ class ArubaCxParser(BaseVendorParser):
                     if v_line.lower().startswith("name "):
                         vlan_name = v_line.split(None, 1)[1].strip()
                     i += 1
-                device.vlans[vid] = vlan_name
+                for vid in vids:
+                    if len(vids) == 1 and vlan_name:
+                        device.vlans[vid] = vlan_name
+                    else:
+                        device.vlans.setdefault(vid, "")
                 continue
 
             if stripped.lower().startswith("interface "):
