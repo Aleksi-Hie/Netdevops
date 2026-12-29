@@ -8,6 +8,8 @@ from typing import Any
 
 import yaml
 
+from .paths import resolve_asset_dir
+
 VALID_LAYERS = ("global", "intermediary", "interface")
 
 
@@ -46,9 +48,12 @@ class ProfileCatalog:
         return self.interface_profiles[label]
 
 
-def load_profiles(generic_config_dir: str | Path) -> ProfileCatalog:
+def load_profiles(
+    generic_config_dir: str | Path | None = None,
+    project_dir: str | Path | None = None,
+) -> ProfileCatalog:
     """Recursively load all .yml/.yaml profile files from generic_config/."""
-    root = Path(generic_config_dir)
+    root = resolve_asset_dir(generic_config_dir, "generic_config", project_dir)
     if not root.exists():
         raise ProfileLoadError(f"generic_config directory not found: {root}")
 

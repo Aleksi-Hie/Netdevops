@@ -1,0 +1,5 @@
+lines:
+  - "   description {description}"
+  - "   switchport mode trunk"
+  - "   switchport trunk native vlan {native_vlan_id}"
+  - "   switchport trunk allowed vlan {allowed_vlan_ids}"

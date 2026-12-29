@@ -1,0 +1,7 @@
+lines:
+  - " description {description}"
+  - " switchport mode access"
+  - " switchport access vlan {access_vlan_id}"
+  - " spanning-tree portfast"
+  - " spanning-tree bpduguard enable"
+  - " no shutdown"

@@ -1,0 +1,39 @@
+---
+# Stage 1: Pull running-config from the EOL device over the management network
+# (unless raw config text or a local backup path was already provided) and build
+# the human-editable middleman generic YAML model.
+#
+# Both the pull and parse tasks set `no_log: true` because full running-configs
+# contain switch credentials (RADIUS/TACACS keys, SNMP strings, enable secrets).
+
+- name: Pull running-config from EOL switch over management network
+  ansible.netcommon.cli_command:
+    command: "{{ netdevops_pull_command }}"
+  register: _netdevops_pulled
+  no_log: true
+  when:
+    - netdevops_raw_config_text is none
+    - netdevops_raw_config_path is none
+
+- name: Parse EOL config into human-editable middleman YAML
+  netdevops_parse:
+    vendor: "{{ netdevops_source_vendor }}"
+    config_text: "{{ netdevops_raw_config_text if netdevops_raw_config_text is not none else (_netdevops_pulled.stdout | default(omit)) }}"
+    config_path: "{{ netdevops_raw_config_path | default(omit, true) }}"
+    output_path: "{{ netdevops_device_file | default(omit, true) }}"
+    project_dir: "{{ netdevops_project_dir | default(omit, true) }}"
+    default_profile_on_unmatched: "{{ netdevops_default_profile_on_unmatched | default(omit, true) }}"
+    fail_on_unmatched: "{{ netdevops_fail_on_unmatched }}"
+  delegate_to: localhost
+  no_log: true
+  register: _netdevops_parse_res
+
+- name: Report any unmatched interface lines requiring human review (secrets redacted)
+  ansible.builtin.debug:
+    var: _netdevops_parse_res.unmatched
+  when: _netdevops_parse_res.unmatched_count | int > 0
+
+- name: Expose parsed middleman model as host facts
+  ansible.builtin.set_fact:
+    netdevops_device_model: "{{ _netdevops_parse_res.device_model }}"
+    netdevops_unmatched: "{{ _netdevops_parse_res.unmatched }}"

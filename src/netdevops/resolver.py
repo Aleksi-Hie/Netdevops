@@ -11,6 +11,13 @@ class ResolutionError(ValueError):
     """Raised when a device model references unknown labels or violates schema rules."""
 
 
+def _port_sort_key(port_id: str) -> tuple[int, int, int] | tuple[int, str]:
+    parts = port_id.split("/")
+    if len(parts) == 3 and all(p.isdigit() for p in parts):
+        return (int(parts[0]), int(parts[1]), int(parts[2]))
+    return (999999, port_id)
+
+
 def _lookup_vlan(
     vlan_label: str, vlan_lookup: dict[str, dict[str, Any]], context: str
 ) -> dict[str, Any]:
@@ -28,11 +35,13 @@ def _substitute_wildcard(
     context: str,
     required: bool = True,
 ) -> Any:
-    """If value is a '$param' wildcard, substitute it from params."""
+    """Substitute '$param' (required) or '$param?' (optional) from params."""
     if isinstance(value, str) and value.startswith("$"):
-        param_name = value[1:]
-        if param_name not in params or params[param_name] is None:
-            if required:
+        is_optional = value.endswith("?")
+        param_name = value[1:-1] if is_optional else value[1:]
+        is_required = False if is_optional else required
+        if param_name not in params or params[param_name] is None or params[param_name] == "":
+            if is_required:
                 raise ResolutionError(
                     f"{context}: profile requires wildcard parameter '{param_name}'"
                 )
@@ -67,7 +76,8 @@ def _resolve_interface_profile(
         vlan_label = _substitute_wildcard(
             raw["access_vlan"], params, ctx, required=True
         )
-        resolved["access_vlan"] = _lookup_vlan(vlan_label, vlan_lookup, ctx)
+        if vlan_label is not None:
+            resolved["access_vlan"] = _lookup_vlan(vlan_label, vlan_lookup, ctx)
 
     if "voice_vlan" in raw and raw["voice_vlan"] is not None:
         vlan_label = _substitute_wildcard(
@@ -125,7 +135,7 @@ def resolve_device_config(
 
     Preserves the 3-layer build order: global -> intermediary -> interface.
     Supports both catalog-defined VLAN lists and config-discovered VLAN dicts,
-    as well as wildcard profile parameters ($vlan, $native_vlan, $allowed_vlans).
+    as well as required ($param) and optional ($param?) wildcard parameters.
     """
     # 1. GLOBAL LAYER
     raw_global = device_model.get("global", {})
@@ -144,7 +154,6 @@ def resolve_device_config(
     # 2. INTERMEDIARY LAYER
     raw_inter = device_model.get("intermediary", {})
 
-    # Build VLAN lookup: start with catalog VLANs, then apply device-level VLANs
     vlan_lookup: dict[str, dict[str, Any]] = {
         lbl: dict(cfg) for lbl, cfg in catalog.intermediary.get("vlans", {}).items()
     }
@@ -197,9 +206,11 @@ def resolve_device_config(
             ),
         }
 
-    # 3. INTERFACE LAYER
+    # 3. INTERFACE LAYER (sorted numerically by stack/slot/port)
     resolved_interfaces: dict[str, dict[str, Any]] = {}
-    for port_id, iface_cfg in device_model.get("interface", {}).items():
+    raw_ifaces = device_model.get("interface", {})
+    for port_id in sorted(raw_ifaces.keys(), key=_port_sort_key):
+        iface_cfg = raw_ifaces[port_id]
         has_profile = "profile" in iface_cfg and iface_cfg["profile"] is not None
         has_lag = "lag" in iface_cfg and iface_cfg["lag"] is not None
 

@@ -1,0 +1,29 @@
+---
+# Stage 2: Validate the (possibly human-edited) middleman generic YAML model and
+# render the target switch configuration as a list of CLI commands.
+# Outputs:
+#   - netdevops_commands            (flat list of CLI commands ready to push)
+#   - netdevops_commands_by_section (dict of vlans/lags/interfaces/global/svis lists)
+#   - netdevops_config_text         (formatted full config text)
+
+- name: Validate and render generic model to target vendor CLI command list
+  netdevops_render:
+    device_path: "{{ netdevops_device_file if (netdevops_device_model is not defined or netdevops_device_model is none) else omit }}"
+    device_model: "{{ netdevops_device_model if (netdevops_device_model is defined and netdevops_device_model is not none) else omit }}"
+    target_vendor: "{{ netdevops_target_vendor }}"
+    include_global: "{{ netdevops_include_global }}"
+    include_vlans: "{{ netdevops_include_vlans }}"
+    include_svis: "{{ netdevops_include_svis }}"
+    include_lags: "{{ netdevops_include_lags }}"
+    include_interfaces: "{{ netdevops_include_interfaces }}"
+    validate_first: "{{ netdevops_validate_first }}"
+    output_path: "{{ netdevops_rendered_config_file | default(omit, true) }}"
+    project_dir: "{{ netdevops_project_dir | default(omit, true) }}"
+  delegate_to: localhost
+  register: _netdevops_render_res
+
+- name: Store rendered CLI commands as host facts for downstream push tasks
+  ansible.builtin.set_fact:
+    netdevops_commands: "{{ _netdevops_render_res.commands }}"
+    netdevops_commands_by_section: "{{ _netdevops_render_res.commands_by_section }}"
+    netdevops_config_text: "{{ _netdevops_render_res.config_text }}"

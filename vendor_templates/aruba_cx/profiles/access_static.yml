@@ -1,0 +1,8 @@
+lines:
+  - "    description {description}"
+  - "    no shutdown"
+  - "    no routing"
+  - "    vlan access {access_vlan_id}"
+  - "    spanning-tree admin-edge"
+  - "    spanning-tree bpdu-guard"
+  - "    power-over-ethernet"

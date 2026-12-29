@@ -6,11 +6,13 @@ import ipaddress
 import re
 
 from .base import (
+    MAX_PORT_NUM,
     BaseVendorParser,
     ParsedInterface,
     ParsedLag,
     ParsedRawDevice,
     ParsedSvi,
+    expand_bounded_range,
     register_parser,
 )
 
@@ -43,14 +45,14 @@ def _expand_exos_ports(spec: str) -> list[str]:
         if "-" in part:
             s, e = part.split("-", 1)
             if s.isdigit() and e.isdigit():
-                for p in range(int(s), int(e) + 1):
+                for p in expand_bounded_range(int(s), int(e), 1, MAX_PORT_NUM):
                     out.append(str(p))
             else:
                 m1 = re.match(r"^(\d+):(\d+)$", s)
                 m2 = re.match(r"^(?:(\d+):)?(\d+)$", e)
                 if m1 and m2:
                     slot = m1.group(1)
-                    for p in range(int(m1.group(2)), int(m2.group(2)) + 1):
+                    for p in expand_bounded_range(int(m1.group(2)), int(m2.group(2)), 1, MAX_PORT_NUM):
                         out.append(f"{slot}:{p}")
         else:
             out.append(part)

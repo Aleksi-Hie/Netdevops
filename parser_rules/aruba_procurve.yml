@@ -18,7 +18,7 @@ interface_profile_rules:
       - "^disable$"
     consume:
       - "^disable$"
-      - "^untagged vlan \\d+$"
+      - "^untagged vlan (?P<vlan>\\d+)$"
       - "^no power-over-ethernet$"
 
   - profile: access_dot1x
@@ -26,7 +26,6 @@ interface_profile_rules:
       - "^aaa port-access authenticator$"
     consume:
       - "^aaa port-access authenticator$"
-      - "^aaa port-access mac-based$"
       - "^untagged vlan \\d+$"
       - "^allowed vlans [0-9,]+$"
       - "^mode trunk$"

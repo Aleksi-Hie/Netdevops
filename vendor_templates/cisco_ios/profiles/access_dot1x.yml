@@ -1,0 +1,9 @@
+lines:
+  - " description {description}"
+  - " switchport mode access"
+  - " spanning-tree portfast"
+  - " spanning-tree bpduguard enable"
+  - " authentication host-mode multi-domain"
+  - " authentication port-control auto"
+  - " dot1x pae authenticator"
+  - " no shutdown"

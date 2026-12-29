@@ -1,0 +1,6 @@
+lines:
+  - "    description {description}"
+  - "    no shutdown"
+  - "    no routing"
+  - "    vlan trunk native {native_vlan_id}"
+  - "    vlan trunk allowed {allowed_vlan_ids}"

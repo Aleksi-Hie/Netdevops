@@ -1,0 +1,62 @@
+---
+# Guideline Example: Plugging netdevops into an EXISTING Ansible switch playbook.
+#
+# Workflow:
+#   Play 1 (--tags pull)   : Pulls EOL running-config over mgmt network -> writes
+#                            human-editable middleman YAML under devices/<host>.yml
+#   Human Checkpoint       : Review unmatched lines, edit profiles/VLANs/ports in YAML
+#   Play 2 (--tags deploy) : Runs your existing global/AAA/NTP tasks, then renders
+#                            ONLY VLANs + LAGs + interfaces into `netdevops_commands`
+#                            (list of CLI commands) and passes them to your CLI pusher.
+
+- name: Stage 1 - Pull EOL config from management network and build generic YAML
+  hosts: eol_switches
+  gather_facts: false
+  tags: [pull]
+  tasks:
+    - name: Pull running-config and generate editable generic model
+      ansible.builtin.include_role:
+        name: interface_migration
+        tasks_from: pull_and_parse
+      vars:
+        netdevops_source_vendor: "{{ eol_vendor | default('dell_os6') }}"
+        netdevops_device_file: "devices/{{ inventory_hostname }}.yml"
+        # Optional: override if pulling from a local backup instead of live SSH
+        # netdevops_raw_config_path: "backups/{{ inventory_hostname }}.cfg"
+
+- name: Stage 2 - Existing provisioning playbook + migrated interface commands
+  hosts: replacement_switches
+  gather_facts: false
+  tags: [deploy]
+  tasks:
+    # ------------------------------------------------------------------
+    # Existing non-interface tasks already in your playbook stay as-is
+    # ------------------------------------------------------------------
+    - name: "[Existing Playbook] Push base AAA / NTP / SNMP / global config"
+      ansible.builtin.debug:
+        msg: "Existing global configuration tasks run untouched here"
+
+    # ------------------------------------------------------------------
+    # Plug-and-play interface migration drop-in
+    # ------------------------------------------------------------------
+    - name: Validate human-edited generic model and build target CLI command list
+      ansible.builtin.include_role:
+        name: interface_migration
+        tasks_from: render
+      vars:
+        netdevops_target_vendor: "{{ target_vendor | default('aruba_cx') }}"
+        netdevops_device_file: "devices/{{ inventory_hostname }}.yml"
+        # Global and SVI stay false so existing playbook global config is never overwritten
+        netdevops_include_global: false
+        netdevops_include_svis: false
+
+    - name: Inspect generated command list (ready to pass to your CLI pusher)
+      ansible.builtin.debug:
+        var: netdevops_commands
+
+    # Example: Pass `netdevops_commands` directly to your existing CLI push module:
+    # - name: Push migrated VLANs, LAGs, and interfaces to replacement switch
+    #   ansible.netcommon.cli_config:
+    #     config: "{{ netdevops_commands | join('\n') }}"
+    #   # Or if your CLI module accepts a list directly (e.g. ios_config / custom CLI task):
+    #   # lines: "{{ netdevops_commands }}"

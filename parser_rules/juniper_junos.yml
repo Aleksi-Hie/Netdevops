@@ -19,6 +19,7 @@ interface_profile_rules:
     consume:
       - "^disable$"
       - "^interface-mode access$"
+      - "^vlan members (?P<vlan>\\d+)$"
       - "^vlan members \\S+$"
 
   - profile: access_dot1x

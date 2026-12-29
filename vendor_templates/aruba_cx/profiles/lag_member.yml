@@ -1,0 +1,4 @@
+lines:
+  - "    description {description}"
+  - "    no shutdown"
+  - "    lag {lag_id}"

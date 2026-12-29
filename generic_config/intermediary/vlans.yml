@@ -1,3 +1,6 @@
+# Reference Guideline VLAN catalog (optional shared defaults).
+# During `netdevops parse`, VLANs and their names are auto-discovered directly
+# from the EOL switch running-config; entries here serve as sample guidelines.
 layer: intermediary
 type: vlans
 items:

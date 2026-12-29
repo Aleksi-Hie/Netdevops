@@ -24,7 +24,7 @@ interface_profile_rules:
       - "^shutdown$"
     consume:
       - "^shutdown$"
-      - "^vlan access \\d+$"
+      - "^vlan access (?P<vlan>\\d+)$"
       - "^no power-over-ethernet$"
       - "^spanning-tree admin-edge$"
       - "^spanning-tree bpdu-guard$"
@@ -38,7 +38,6 @@ interface_profile_rules:
       - "^spanning-tree admin-edge$"
       - "^spanning-tree bpdu-guard$"
       - "^aaa authentication port-access dot1x authenticator\\b.*$"
-      - "^aaa authentication port-access mac-auth\\b.*$"
       - "^power-over-ethernet$"
 
   - profile: access_static
@@ -46,10 +45,11 @@ interface_profile_rules:
       - "^vlan access (?P<vlan>\\d+)$"
     match_none:
       - "^aaa authentication port-access dot1x authenticator enable$"
+      - "^port-access\\b"
+      - "^apply access-list\\b"
     consume:
       - "^vlan access (?P<vlan>\\d+)$"
       - "^aaa authentication port-access dot1x authenticator\\b.*$"
-      - "^aaa authentication port-access mac-auth$"
       - "^spanning-tree admin-edge$"
       - "^spanning-tree bpdu-guard$"
       - "^power-over-ethernet$"

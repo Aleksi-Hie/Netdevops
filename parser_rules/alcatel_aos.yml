@@ -18,7 +18,7 @@ interface_profile_rules:
       - "^admin-state disable$"
     consume:
       - "^admin-state disable$"
-      - "^untagged vlan \\d+$"
+      - "^untagged vlan (?P<vlan>\\d+)$"
 
   - profile: access_dot1x
     match_any:

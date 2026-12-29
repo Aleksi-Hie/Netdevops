@@ -1,0 +1,30 @@
+---
+# Path to the netdevops repository root (contains generic_config/, parser_rules/, vendor_templates/)
+# Leave unset if running from inside the netdevops repo or if NETDEVOPS_HOME is exported.
+netdevops_project_dir: null
+
+# Stage selector when calling the role via main.yml: "pull_and_parse" | "render"
+netdevops_stage: render
+
+# Stage 1 (Pull & Parse) defaults
+netdevops_source_vendor: dell_os6
+netdevops_pull_command: "show running-config"
+netdevops_raw_config_text: null
+netdevops_raw_config_path: null
+netdevops_device_file: "devices/{{ inventory_hostname }}.yml"
+netdevops_fail_on_unmatched: false
+# Set to "access_dot1x" to automatically fall back any unmatched/ambiguous port
+# to a closed 802.1X port instead of leaving profile: null for manual review.
+netdevops_default_profile_on_unmatched: null
+
+# Stage 2 (Validate & Render) defaults
+# Global and SVI layers default to false so this role plugs cleanly into an
+# existing playbook that already manages hostname, AAA, NTP, routing, and mgmt SVI.
+netdevops_target_vendor: aruba_cx
+netdevops_include_global: false
+netdevops_include_vlans: true
+netdevops_include_svis: false
+netdevops_include_lags: true
+netdevops_include_interfaces: true
+netdevops_validate_first: true
+netdevops_rendered_config_file: null

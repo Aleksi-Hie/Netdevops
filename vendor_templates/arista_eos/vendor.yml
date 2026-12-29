@@ -1,0 +1,37 @@
+vendor: arista_eos
+
+port_format:
+  slots:
+    1: "Ethernet{port}"
+    2: "Ethernet{slot}/{port}"
+  default: "Ethernet{stack}/{slot}/{port}"
+
+lacp_mode_map:
+  active: active
+  passive: passive
+  static: "on"
+
+global:
+  lines:
+    - "hostname {hostname}"
+    - "ip route 0.0.0.0/0 {gateway}"
+
+vlan:
+  header: "vlan {id}"
+  lines:
+    - "   name {name}"
+
+svi:
+  header: "interface Vlan{vlan_id}"
+  lines:
+    - "   description {description}"
+    - "   ip address {ipv4}"
+
+lag:
+  header: "interface Port-Channel{id}"
+  extra_lines: []
+
+interface:
+  header: "interface {port_name}"
+
+block_separator: "!"

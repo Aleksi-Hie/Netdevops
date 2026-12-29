@@ -1,0 +1,9 @@
+lines:
+  - "    description {description}"
+  - "    no shutdown"
+  - "    no routing"
+  - "    spanning-tree admin-edge"
+  - "    spanning-tree bpdu-guard"
+  - "    power-over-ethernet"
+  - "    aaa authentication port-access dot1x authenticator"
+  - "        enable"

@@ -16,6 +16,7 @@ ignore_lines:
   - "^!$"
   - "^exit$"
   - "^end$"
+  - "^no shutdown$"
 
 interface_profile_rules:
   - profile: unused
@@ -24,7 +25,7 @@ interface_profile_rules:
     consume:
       - "^shutdown$"
       - "^switchport mode access$"
-      - "^switchport access vlan \\d+$"
+      - "^switchport access vlan (?P<vlan>\\d+)$"
       - "^power inline never$"
       - "^spanning-tree portfast$"
       - "^spanning-tree bpduguard enable$"
@@ -46,7 +47,6 @@ interface_profile_rules:
       - "^authentication host-mode \\S+$"
       - "^service-policy type control subscriber\\b.*$"
       - "^dot1x pae authenticator$"
-      - "^mab$"
       - "^power inline auto$"
 
   - profile: access_static
@@ -56,6 +56,10 @@ interface_profile_rules:
     match_none:
       - "^authentication port-control auto$"
       - "^service-policy type control subscriber\\b"
+      - "^dot1x port-control auto$"
+      - "^source template\\b"
+      - "^switchport port-security\\b"
+      - "^ip access-group\\b"
     consume:
       - "^switchport mode access$"
       - "^switchport access vlan (?P<vlan>\\d+)$"

@@ -1,16 +1,35 @@
+# Example Generic Device State Model (Reference Guideline)
+# NOTE: All VLAN IDs, names, IPs, and descriptions below are sample guidelines
+# illustrating the 3-layer format. Replace with real values or let `netdevops parse`
+# auto-discover them from an EOL switch running-config.
 schema_version: "1.0"
 
+# 1. GLOBAL
 global:
   hostname: sw-access-floor2
   profile: access_switch
 
+# 2. INTERMEDIARY (VLANs, SVIs, LAGs)
 intermediary:
   vlans:
-    - mgmt
-    - users
-    - voice
-    - wifi_ap
-    - blackhole
+    mgmt:
+      id: 10
+      name: MANAGEMENT
+    corp_users:
+      id: 20
+      name: CORP_USERS
+    voice:
+      id: 30
+      name: VOICE
+    wifi_ap_mgmt:
+      id: 40
+      name: WIFI_AP_MGMT
+    printers_fl2:
+      id: 105
+      name: PRINTERS_FL2
+    unused_ports:
+      id: 999
+      name: UNUSED_PORTS
 
   svis:
     mgmt:
@@ -21,28 +40,41 @@ intermediary:
       gateway: 10.10.10.1
 
   lags:
-    core_uplink:
+    lag_1:
       id: 1
       description: "Uplink to Core"
       lacp: lacp_active
-      profile: uplink_trunk
+      profile: trunk
+      native_vlan: mgmt
+      allowed_vlans:
+        - mgmt
+        - corp_users
+        - voice
+        - wifi_ap_mgmt
 
+# 3. INTERFACE (1-based stack/slot/port -> profile or lag)
 interface:
   "1/1/1":
-    profile: workstation
+    profile: access_dot1x
     description: "Desk 201"
   "1/1/2":
-    profile: workstation
-    description: "Desk 202"
+    profile: access_static
+    vlan: printers_fl2
+    description: "Desk 202 - Floor 2 Printer"
   "1/1/24":
-    profile: ap_trunk
+    profile: trunk
+    native_vlan: wifi_ap_mgmt
+    allowed_vlans:
+      - corp_users
+      - wifi_ap_mgmt
     description: "Lobby AP-01"
   "1/1/48":
     profile: unused
+    vlan: unused_ports
     description: ""
   "1/2/1":
-    lag: core_uplink
+    lag: lag_1
     description: "Core-SW1 link A"
   "1/2/2":
-    lag: core_uplink
+    lag: lag_1
     description: "Core-SW2 link B"

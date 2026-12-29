@@ -1,0 +1,4 @@
+lines:
+  - " description {description}"
+  - " channel-group {lag_id} mode {lacp_mode}"
+  - " no shutdown"

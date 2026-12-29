@@ -1,0 +1,9 @@
+---
+- name: Validate requested interface_migration stage
+  ansible.builtin.assert:
+    that:
+      - netdevops_stage in ['pull_and_parse', 'render']
+    fail_msg: "Invalid netdevops_stage '{{ netdevops_stage }}': must be 'pull_and_parse' or 'render'"
+
+- name: Run requested interface_migration stage
+  ansible.builtin.include_tasks: "{{ netdevops_stage }}.yml"

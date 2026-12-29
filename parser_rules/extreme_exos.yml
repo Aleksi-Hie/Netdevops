@@ -17,7 +17,7 @@ interface_profile_rules:
       - "^disable port$"
     consume:
       - "^disable port$"
-      - "^untagged vlan \\d+$"
+      - "^untagged vlan (?P<vlan>\\d+)$"
 
   - profile: access_dot1x
     match_all:

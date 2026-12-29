@@ -1,0 +1,38 @@
+vendor: cisco_ios
+
+port_format:
+  slots:
+    1: "GigabitEthernet{stack}/0/{port}"
+    2: "TenGigabitEthernet{stack}/1/{port}"
+  default: "GigabitEthernet{stack}/{slot_zero}/{port}"
+
+lacp_mode_map:
+  active: active
+  passive: passive
+  static: "on"
+
+global:
+  lines:
+    - "hostname {hostname}"
+    - "ip default-gateway {gateway}"
+
+vlan:
+  header: "vlan {id}"
+  lines:
+    - " name {name}"
+
+svi:
+  header: "interface Vlan{vlan_id}"
+  lines:
+    - " description {description}"
+    - " ip address {ipv4_ip} {ipv4_mask}"
+    - " no shutdown"
+
+lag:
+  header: "interface Port-channel{id}"
+  extra_lines: []
+
+interface:
+  header: "interface {port_name}"
+
+block_separator: "!"

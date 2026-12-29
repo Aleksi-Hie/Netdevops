@@ -6,11 +6,13 @@ import ipaddress
 import re
 
 from .base import (
+    MAX_VLAN_ID,
     BaseVendorParser,
     ParsedInterface,
     ParsedLag,
     ParsedRawDevice,
     ParsedSvi,
+    expand_bounded_range,
     register_parser,
 )
 
@@ -88,9 +90,12 @@ class CiscoIosParser(BaseVendorParser):
                 for token in m_vlan.group(1).split(","):
                     if "-" in token:
                         start, end = token.split("-", 1)
-                        vids.extend(range(int(start), int(end) + 1))
+                        if start.isdigit() and end.isdigit():
+                            vids.extend(expand_bounded_range(int(start), int(end), 1, MAX_VLAN_ID))
                     elif token.isdigit():
-                        vids.append(int(token))
+                        vid = int(token)
+                        if 1 <= vid <= MAX_VLAN_ID:
+                            vids.append(vid)
                 vlan_name = ""
                 i += 1
                 while i < len(lines) and (lines[i].startswith(" ") or lines[i].startswith("\t")):

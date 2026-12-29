@@ -21,7 +21,7 @@ interface_profile_rules:
     consume:
       - "^shutdown$"
       - "^switchport mode access$"
-      - "^switchport access vlan \\d+$"
+      - "^switchport access vlan (?P<vlan>\\d+)$"
       - "^poe disabled$"
 
   - profile: access_dot1x
@@ -34,7 +34,6 @@ interface_profile_rules:
       - "^switchport phone vlan \\d+$"
       - "^dot1x pae authenticator$"
       - "^dot1x port-control auto$"
-      - "^dot1x mac based authentication$"
       - "^dot1x host-mode\\b.*$"
       - "^spanning-tree portfast$"
       - "^spanning-tree bpduguard enable$"
@@ -45,6 +44,7 @@ interface_profile_rules:
     match_none:
       - "^dot1x port-control auto$"
       - "^switchport mode trunk$"
+      - "^ip access-group\\b"
     consume:
       - "^switchport mode access$"
       - "^switchport access vlan (?P<vlan>\\d+)$"

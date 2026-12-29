@@ -4,7 +4,7 @@ name: unused
 config:
   enabled: false
   mode: access
-  access_vlan: blackhole
+  access_vlan: $vlan?
   stp: edge_guarded
   poe: poe_disabled
   dot1x: dot1x_disabled

@@ -5,11 +5,13 @@ from __future__ import annotations
 import re
 
 from .base import (
+    MAX_VLAN_ID,
     BaseVendorParser,
     ParsedInterface,
     ParsedLag,
     ParsedRawDevice,
     ParsedSvi,
+    expand_bounded_range,
     register_parser,
 )
 
@@ -72,9 +74,11 @@ class AristaEosParser(BaseVendorParser):
                     if "-" in token:
                         s, e = token.split("-", 1)
                         if s.isdigit() and e.isdigit():
-                            vids.extend(range(int(s), int(e) + 1))
+                            vids.extend(expand_bounded_range(int(s), int(e), 1, MAX_VLAN_ID))
                     elif token.isdigit():
-                        vids.append(int(token))
+                        vid = int(token)
+                        if 1 <= vid <= MAX_VLAN_ID:
+                            vids.append(vid)
                 vname = ""
                 i += 1
                 while i < len(lines) and (lines[i].startswith(" ") or lines[i].startswith("\t")):

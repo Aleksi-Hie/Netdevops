@@ -1,0 +1,6 @@
+lines:
+  - "    description {description}"
+  - "    shutdown"
+  - "    no routing"
+  - "    vlan access {access_vlan_id}"
+  - "    no power-over-ethernet"

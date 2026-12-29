@@ -1,0 +1,37 @@
+vendor: aruba_cx
+
+# Map 1-based (stack, slot, port) -> vendor interface name
+port_format:
+  default: "{stack}/{slot}/{port}"
+
+lag_name_format: "lag {id}"
+svi_name_format: "vlan {vlan_id}"
+
+# Layer 1: Global
+global:
+  lines:
+    - "hostname {hostname}"
+    - "ip route 0.0.0.0/0 {gateway}"
+
+# Layer 2: Intermediary
+vlan:
+  header: "vlan {id}"
+  lines:
+    - "    name {name}"
+
+svi:
+  header: "interface vlan {vlan_id}"
+  lines:
+    - "    description {description}"
+    - "    ip address {ipv4}"
+
+lag:
+  header: "interface lag {id}"
+  extra_lines:
+    - "    lacp mode {lacp_mode}"
+
+# Layer 3: Interface header (body is swapped in from profiles/<profile>.yml)
+interface:
+  header: "interface {port_name}"
+
+block_separator: "!"

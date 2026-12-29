@@ -6,11 +6,13 @@ import ipaddress
 import re
 
 from .base import (
+    MAX_PORT_NUM,
     BaseVendorParser,
     ParsedInterface,
     ParsedLag,
     ParsedRawDevice,
     ParsedSvi,
+    expand_bounded_range,
     register_parser,
 )
 
@@ -68,14 +70,14 @@ def _expand_port_list(spec: str) -> list[str]:
         if "-" in part:
             start_s, end_s = part.split("-", 1)
             if start_s.isdigit() and end_s.isdigit():
-                for p in range(int(start_s), int(end_s) + 1):
+                for p in expand_bounded_range(int(start_s), int(end_s), 1, MAX_PORT_NUM):
                     result.append(str(p))
             else:
                 m1 = re.match(r"^(\d+/|[A-Za-z])(\d+)$", start_s)
                 m2 = re.match(r"^(\d+/|[A-Za-z])?(\d+)$", end_s)
                 if m1 and m2:
                     prefix = m1.group(1)
-                    for p in range(int(m1.group(2)), int(m2.group(2)) + 1):
+                    for p in expand_bounded_range(int(m1.group(2)), int(m2.group(2)), 1, MAX_PORT_NUM):
                         result.append(f"{prefix}{p}")
         else:
             result.append(part)

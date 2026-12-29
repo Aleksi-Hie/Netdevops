@@ -24,25 +24,23 @@ interface_profile_rules:
     consume:
       - "^shutdown$"
       - "^switchport mode access$"
-      - "^switchport access vlan \\d+$"
+      - "^switchport access vlan (?P<vlan>\\d+)$"
       - "^power inline never$"
       - "^spanning-tree portfast$"
       - "^spanning-tree bpduguard$"
 
   - profile: access_dot1x
-    match_any:
+    match_all:
       - "^dot1x port-control auto$"
-      - "^dot1x port-control mac-based$"
     consume:
       - "^switchport mode access$"
       - "^switchport access vlan \\d+$"
       - "^switchport voice vlan \\d+$"
-      - "^dot1x port-control (?:auto|mac-based)$"
+      - "^dot1x port-control auto$"
       - "^dot1x reauthentication$"
       - "^dot1x timeout\\b.*$"
       - "^authentication order\\b.*$"
       - "^authentication priority\\b.*$"
-      - "^mab$"
       - "^spanning-tree portfast$"
       - "^spanning-tree bpduguard$"
       - "^power inline auto$"
@@ -51,8 +49,10 @@ interface_profile_rules:
     match_all:
       - "^switchport access vlan (?P<vlan>\\d+)$"
     match_none:
-      - "^dot1x port-control (?:auto|mac-based)$"
+      - "^dot1x port-control auto$"
       - "^switchport mode (?:trunk|general)$"
+      - "^switchport port-security\\b"
+      - "^ip access-group\\b"
     consume:
       - "^switchport mode access$"
       - "^switchport access vlan (?P<vlan>\\d+)$"
